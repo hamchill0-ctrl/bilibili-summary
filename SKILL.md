@@ -15,22 +15,30 @@ description: 哔哩哔哩视频自动下载、转写与总结 - 输入B站链接
 
 ## Slash Commands
 
-### `/bilibili <URL> [提示词]`
+### `/bilibili <URL1> [URL2] [URL3] ... [提示词]`
 
-下载B站视频 → 转写 → 总结的一站式命令。
+支持多种输入方式：
+- **单个视频**：`/bilibili <URL>`
+- **多个视频**：`/bilibili <URL1> <URL2> <URL3>`
+- **合集/收藏夹**：`/bilibili <合集链接>`
+- **混合输入**：`/bilibili <URL1> <合集链接> <URL2>`
 
 **执行流程：**
 
 1. 检查依赖是否安装（ffmpeg、yt-dlp、faster-whisper）
-2. 创建缓存目录 `E:/Faster-Whisper/bili_cache/`（如果不存在）
-3. 下载音频（使用 Edge 浏览器 cookies 绕过B站风控）：`python <skill_dir>/scripts/download_audio.py <URL> E:/Faster-Whisper/bili_cache/`
-4. 从输出中提取 `AUDIO_PATH=xxx` 获取音频文件路径
-5. 转写音频：`python <skill_dir>/scripts/transcribe_audio.py <音频路径> E:/Faster-Whisper/bili_cache/`
-6. 读取 `E:/Faster-Whisper/bili_cache/transcript.txt` 获取带时间戳的全文
-7. 读取 `E:/Faster-Whisper/bili_cache/transcript_plain.txt` 获取纯文本
-8. 如果用户提供了提示词，按照提示词总结
-9. 如果没有提供提示词，使用默认总结格式输出
-10. **总结输出后，删除 `E:/Faster-Whisper/bili_cache/` 目录下的所有音频文件，释放空间**
+2. 解析所有传入的 URL：
+   - 单个视频链接 → 直接处理
+   - 合集/收藏夹链接 → 用 `yt-dlp --flat-playlist` 解析出所有视频
+3. 打印找到的视频列表，让用户确认
+4. 逐个处理每个视频：
+   a. 创建子目录 `E:/Faster-Whisper/bili_cache/<视频标题>/`
+   b. 显示进度 `[1/3] 正在处理: 视频标题`
+   c. 下载音频：`python <skill_dir>/scripts/download_audio.py <URL> <子目录>`
+   d. 转写音频：`python <skill_dir>/scripts/transcribe_audio.py <音频路径> <子目录>`
+   e. 读取 transcript 并按照总结规则输出
+   f. 处理失败则跳过，继续下一个
+5. 显示最终处理结果统计（成功几个/总共几个）
+6. **清理所有音频文件**
 
 **默认总结规则：**
 

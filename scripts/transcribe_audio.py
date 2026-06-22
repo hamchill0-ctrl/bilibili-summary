@@ -10,6 +10,7 @@ Bilibili 视频音频转写脚本
 
 import sys
 import os
+from tqdm import tqdm
 
 
 def format_timestamp(seconds: float) -> str:
@@ -46,7 +47,12 @@ def transcribe_audio(audio_path: str, output_dir: str):
 
     segments, info = model.transcribe(audio_path, beam_size=5, language="zh")
 
+    # 先收集所有 segments（faster-whisper 是惰性迭代）
+    segments_list = list(segments)
+    total_segments = len(segments_list)
+
     print(f"\n检测到语言: {info.language} (概率: {info.language_probability:.2%})")
+    print(f"转写中: 共约 {total_segments} 段")
 
     # 写带时间戳的 transcript.txt
     transcript_path = os.path.join(output_dir, "transcript.txt")
@@ -57,7 +63,7 @@ def transcribe_audio(audio_path: str, output_dir: str):
     segment_count = 0
 
     with open(transcript_path, "w", encoding="utf-8") as ft:
-        for segment in segments:
+        for segment in tqdm(segments_list, desc="转写进度", unit="段", ncols=60):
             segment_count += 1
             start_ts = format_timestamp(segment.start)
             end_ts = format_timestamp(segment.end)
@@ -70,9 +76,6 @@ def transcribe_audio(audio_path: str, output_dir: str):
 
             srt_lines.append(f"[{start_ts[:-4]}] {text}")
             full_text.append(text)
-
-            if segment_count % 10 == 0:
-                print(".", end="", flush=True)
 
     print(f"\n转写完成！共 {segment_count} 段")
 
@@ -96,9 +99,13 @@ def transcribe_audio(audio_path: str, output_dir: str):
 
 
 def main():
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 2 or sys.argv[1] in ("--help", "-h"):
         print("用法: python transcribe_audio.py <音频文件> [输出目录]")
-        sys.exit(1)
+        print("")
+        print("示例:")
+        print("  python transcribe_audio.py audio.mp3")
+        print("  python transcribe_audio.py audio.mp3 E:/my_output")
+        sys.exit(0)
 
     audio_path = sys.argv[1]
     if not os.path.exists(audio_path):
